@@ -1,0 +1,9 @@
+scraper/
+├── requirements.txt
+├── config.py
+├── normalizer.py
+├── main.py
+└── sources/
+    ├── __init__.py
+    ├── base.py
+    └── parsers_sei_fonti.py
