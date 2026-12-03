@@ -142,8 +142,8 @@ class DataRepository(
     companion object {
         // Sostituisci <tuo-utente> e <tuo-repo> con i valori del tuo repository GitHub
         const val DEFAULT_ROSA_URL =
-            "https://raw.githubusercontent.com/<Giordano Caroscio>/<tuo-repo>/main/data/rosa.json"
+            "https://raw.githubusercontent.com/<GiordanoCaroscio>/<winning-eleven>/main/data/rosa.json"
         const val DEFAULT_PROBABILI_URL =
-            "https://raw.githubusercontent.com/<tuo-utente>/<winning-eleven>/main/data/probabili.json"
+            "https://raw.githubusercontent.com/<GiordanoCaroscio>/<winning-eleven>/main/data/probabili.json"
     }
 }
