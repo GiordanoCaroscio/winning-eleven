@@ -1,43 +1,39 @@
 {
-  "app": "Winning Eleven",
-  "stagione": "2026-2027",
-  "ruoli_tipo": "classici",
   "giocatori": [
-    { "id": "p1", "nome": "Sommer", "squadra": "Inter", "ruolo": "P" },
-    { "id": "p2", "nome": "Di Gennaro", "squadra": "Inter", "ruolo": "P" },
-    { "id": "p3", "nome": "Meret", "squadra": "Napoli", "ruolo": "P" },
-
-    { "id": "d1", "nome": "Bastoni", "squadra": "Inter", "ruolo": "D" },
-    { "id": "d2", "nome": "Dimarco", "squadra": "Inter", "ruolo": "D" },
-    { "id": "d3", "nome": "Pavard", "squadra": "Inter", "ruolo": "D" },
-    { "id": "d4", "nome": "Buongiorno", "squadra": "Napoli", "ruolo": "D" },
-    { "id": "d5", "nome": "Rrahmani", "squadra": "Napoli", "ruolo": "D" },
-    { "id": "d6", "nome": "Bellanova", "squadra": "Atalanta", "ruolo": "D" },
-    { "id": "d7", "nome": "Gatti", "squadra": "Juventus", "ruolo": "D" },
-    { "id": "d8", "nome": "Cambiaso", "squadra": "Juventus", "ruolo": "D" },
-    { "id": "d9", "nome": "Theo Hernandez", "squadra": "Milan", "ruolo": "D" },
-    { "id": "d10", "nome": "Posch", "squadra": "Bologna", "ruolo": "D" },
-
-    { "id": "c1", "nome": "Barella", "squadra": "Inter", "ruolo": "C" },
-    { "id": "c2", "nome": "Calhanoglu", "squadra": "Inter", "ruolo": "C" },
-    { "id": "c3", "nome": "Frattesi", "squadra": "Inter", "ruolo": "C" },
-    { "id": "c4", "nome": "Pulisic", "squadra": "Milan", "ruolo": "C" },
-    { "id": "c5", "nome": "Reijnders", "squadra": "Milan", "ruolo": "C" },
-    { "id": "c6", "nome": "Ederson", "squadra": "Atalanta", "ruolo": "C" },
-    { "id": "c7", "nome": "Samardzic", "squadra": "Atalanta", "ruolo": "C" },
-    { "id": "c8", "nome": "Orsolini", "squadra": "Bologna", "ruolo": "C" },
-    { "id": "c9", "nome": "Zaccagni", "squadra": "Lazio", "ruolo": "C" },
-    { "id": "c10", "nome": "Koopmeiners", "squadra": "Juventus", "ruolo": "C" },
-    { "id": "c11", "nome": "McTominay", "squadra": "Napoli", "ruolo": "C" },
-
-    { "id": "a1", "nome": "Lautaro Martinez", "squadra": "Inter", "ruolo": "A" },
-    { "id": "a2", "nome": "Thuram", "squadra": "Inter", "ruolo": "A" },
-    { "id": "a3", "nome": "Leao", "squadra": "Milan", "ruolo": "A" },
-    { "id": "a4", "nome": "Lookman", "squadra": "Atalanta", "ruolo": "A" },
-    { "id": "a5", "nome": "Retegui", "squadra": "Atalanta", "ruolo": "A" },
-    { "id": "a6", "nome": "Vlahovic", "squadra": "Juventus", "ruolo": "A" },
-    { "id": "a7", "nome": "Castellanos", "squadra": "Lazio", "ruolo": "A" },
-    { "id": "a8", "nome": "Lukaku", "squadra": "Napoli", "ruolo": "A" },
-    { "id": "a9", "nome": "Castro", "squadra": "Bologna", "ruolo": "A" }
+    {
+      "id": "1",
+      "nome": "Mike Maignan",
+      "squadra": "Milan",
+      "ruolo": "P",
+      "prezzo": 18
+    },
+    {
+      "id": "2",
+      "nome": "Alessandro Bastoni",
+      "squadra": "Inter",
+      "ruolo": "D",
+      "prezzo": 16
+    },
+    {
+      "id": "3",
+      "nome": "Giovanni Di Lorenzo",
+      "squadra": "Napoli",
+      "ruolo": "D",
+      "prezzo": 14
+    },
+    {
+      "id": "4",
+      "nome": "Nicolo Barella",
+      "squadra": "Inter",
+      "ruolo": "C",
+      "prezzo": 22
+    },
+    {
+      "id": "5",
+      "nome": "Rafael Leao",
+      "squadra": "Milan",
+      "ruolo": "A",
+      "prezzo": 26
+    }
   ]
 }
