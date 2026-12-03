@@ -22,9 +22,6 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Configura Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Configura Gradle cache
         uses: gradle/actions/setup-gradle@v4
         with:
