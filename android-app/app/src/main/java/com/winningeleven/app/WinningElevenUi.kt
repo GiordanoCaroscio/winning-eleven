@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Tune
@@ -22,6 +23,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -90,6 +93,8 @@ fun WinningElevenScreen(
     var soloTopUndici by remember { mutableStateOf(false) }
     var filtroRicerca by remember { mutableStateOf("") }
     var giocatoreSelezionato by remember { mutableStateOf<RisultatoSquadra?>(null) }
+    var menuAperto by remember { mutableStateOf(false) }
+    var mostraInfoApp by remember { mutableStateOf(false) }
 
     val listaFiltrata = remember(risultati, soloTopUndici, filtroRicerca) {
         val base = if (soloTopUndici) {
@@ -134,6 +139,26 @@ fun WinningElevenScreen(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Ricarica dati"
                         )
+                    }
+                    Box {
+                        IconButton(onClick = { menuAperto = true }) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Altre opzioni"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuAperto,
+                            onDismissRequest = { menuAperto = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Info e versione") },
+                                onClick = {
+                                    menuAperto = false
+                                    mostraInfoApp = true
+                                }
+                            )
+                        }
                     }
                 }
             )
@@ -202,6 +227,40 @@ fun WinningElevenScreen(
             onDismiss = { giocatoreSelezionato = null }
         )
     }
+
+    if (mostraInfoApp) {
+        DialogInfoApp(onDismiss = { mostraInfoApp = false })
+    }
+}
+
+@Composable
+private fun DialogInfoApp(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Winning Eleven") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Autore: Giordano Caroscio",
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Versione: 1.0.0",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                HorizontalDivider()
+                Text(
+                    text = "Calcola la probabilità di titolarità della rosa aggregando i dati di sei testate calcistiche e applicando pesi personalizzabili per ciascuna fonte.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Chiudi")
+            }
+        }
+    )
 }
 
 @Composable
