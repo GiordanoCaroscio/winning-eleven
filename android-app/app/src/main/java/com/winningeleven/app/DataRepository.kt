@@ -53,7 +53,7 @@ class DataRepository(
         }
     }
 
-    private fun parseRosaJson(jsonText: String): List<GiocatoreRosa> {
+        private fun parseRosaJson(jsonText: String): List<GiocatoreRosa> {
         val trimmed = jsonText.trim()
         val array = if (trimmed.startsWith("{")) {
             val obj = JSONObject(trimmed)
@@ -69,7 +69,7 @@ class DataRepository(
             val item = array.optJSONObject(i) ?: continue
             val nome = item.optString("nome").ifBlank { item.optString("name") }.trim()
             val squadra = item.optString("squadra").ifBlank { item.optString("team") }.trim()
-            if (nome.isBlank() || squadra.isBlank()) continue
+            if (nome.isBlank()) continue
 
             risultato.add(
                 GiocatoreRosa(
@@ -83,6 +83,7 @@ class DataRepository(
         }
         return risultato
     }
+
 
     private fun parseProbabiliJson(jsonText: String): Pair<List<GiocatoreProbabile>, String> {
         val trimmed = jsonText.trim()
