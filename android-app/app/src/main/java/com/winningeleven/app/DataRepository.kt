@@ -13,6 +13,7 @@ import org.json.JSONObject
 class DataRepository(
     private val rosaUrl: String = DEFAULT_ROSA_URL,
     private val probabiliUrl: String = DEFAULT_PROBABILI_URL,
+    private val giornataUrl: String = DEFAULT_GIORNATA_URL,
     private val gazzettaUrl: String = DEFAULT_GAZZETTA_URL,
     private val fantacalcioUrl: String = DEFAULT_FANTACALCIO_URL,
     private val fantamenneUrl: String = DEFAULT_FANTAMENNE_URL
@@ -22,6 +23,8 @@ class DataRepository(
             "https://raw.githubusercontent.com/GiordanoCaroscio/winning-eleven/main/data/rosa.json"
         const val DEFAULT_PROBABILI_URL =
             "https://raw.githubusercontent.com/GiordanoCaroscio/winning-eleven/main/data/probabili.json"
+        const val DEFAULT_GIORNATA_URL =
+            "https://raw.githubusercontent.com/GiordanoCaroscio/winning-eleven/main/data/giornata.json"
         const val DEFAULT_GAZZETTA_URL =
             "https://www.gazzetta.it/calcio/prob_form/"
         const val DEFAULT_FANTACALCIO_URL =
@@ -34,18 +37,21 @@ class DataRepository(
         try {
             val rosaJsonRaw = scaricaTesto(rosaUrl)
             val probabiliJsonRaw = runCatching { scaricaTesto(probabiliUrl) }.getOrNull()
+            val giornataJsonRaw = runCatching { scaricaTesto(giornataUrl) }.getOrNull()
 
             val giocatoriBase = parseRosaJson(rosaJsonRaw)
             val probabiliMap = probabiliJsonRaw?.let { parseProbabiliJson(it) }.orEmpty()
+            val giornataMap = giornataJsonRaw?.let { parseGiornataJson(it) }.orEmpty()
 
             val gazzettaTesto = runCatching { pulisciHtml(scaricaTesto(gazzettaUrl)) }.getOrDefault("")
             val fantacalcioTesto = runCatching { pulisciHtml(scaricaTesto(fantacalcioUrl)) }.getOrDefault("")
             val fantamenneTesto = runCatching { pulisciHtml(scaricaTesto(fantamenneUrl)) }.getOrDefault("")
 
             val giocatoriArricchiti = giocatoriBase.map { giocatore ->
+                val chiaveNome = LineupEngine.normalizzaTesto(giocatore.nome)
                 val fontiCombinate = giocatore.fonti.toMutableMap()
 
-                probabiliMap[LineupEngine.normalizzaTesto(giocatore.nome)]?.let { extraFonti ->
+                probabiliMap[chiaveNome]?.let { extraFonti ->
                     fontiCombinate.putAll(extraFonti)
                 }
 
@@ -59,11 +65,16 @@ class DataRepository(
                     fontiCombinate["fantamenne"] = it
                 }
 
+                // Override settimanale da data/giornata.json (infortunati, squalificati, media voto, prob)
+                giornataMap[chiaveNome]?.let { overrideSettimanale ->
+                    fontiCombinate["settimana"] = overrideSettimanale
+                }
+
                 giocatore.copy(fonti = fontiCombinate)
             }
 
             val risultati = LineupEngine.elaboraLista(giocatoriArricchiti, pesi)
-            val ora = SimpleDateFormat("HH:mm:ss", Locale.ITALIAN).format(Date())
+            val ora = SimpleDateFormat("dd/MM HH:mm", Locale.ITALIAN).format(Date())
 
             StatoDati(
                 risultati = risultati,
@@ -121,39 +132,29 @@ class DataRepository(
             val ruolo = item.optString("ruolo").ifBlank { item.optString("role") }.trim()
             val fonti = mutableMapOf<String, DettaglioFonte>()
 
-            item.optJSONObject("fonti")?.let { fontiObj ->
-                val keys = fontiObj.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    val v = fontiObj.opt(key)
-                    if (v is JSONObject) {
-                        fonti[key] = DettaglioFonte(
-                            valore = v.optDouble("valore", 50.0),
-                            stato = v.optString("stato", "")
-                        )
-                    } else if (v is Number) {
-                        fonti[key] = DettaglioFonte(valore = v.toDouble(), stato = "")
-                    }
+            val mvBase = if (item.has("media_voto")) item.optDouble("media_voto", -1.0)
+            else if (item.has("mv")) item.optDouble("mv", -1.0)
+            else -1.0
+
+            val statoBase = item.optString("stato").ifBlank { item.optString("status") }
+            val probBase = if (item.has("probabilita")) item.optDouble("probabilita", -1.0) else -1.0
+
+            if (mvBase > 0.0 || probBase >= 0.0 || statoBase.isNotBlank()) {
+                val probCalcolata = when {
+                    probBase >= 0.0 -> probBase
+                    mvBase > 0.0 -> ((mvBase - 5.0) * 35.0).coerceIn(10.0, 95.0)
+                    else -> 60.0
                 }
+                val statoConMv = if (mvBase > 0.0) {
+                    val mvFmt = String.format(Locale.ITALIAN, "%.2f", mvBase)
+                    if (statoBase.isNotBlank()) "$statoBase · MV $mvFmt" else "MV $mvFmt"
+                } else {
+                    statoBase
+                }
+                fonti["base"] = DettaglioFonte(valore = probCalcolata, stato = statoConMv)
             }
 
-            val statoDiretto = item.optString("stato").ifBlank { item.optString("status") }
-            val probDiretta = if (item.has("probabilita")) item.optDouble("probabilita", -1.0) else -1.0
-            if (probDiretta >= 0.0 || statoDiretto.isNotBlank()) {
-                fonti["base"] = DettaglioFonte(
-                    valore = if (probDiretta >= 0.0) probDiretta else 60.0,
-                    stato = statoDiretto
-                )
-            }
-
-            lista.add(
-                Giocatore(
-                    nome = nome,
-                    squadra = squadra,
-                    ruolo = ruolo,
-                    fonti = fonti
-                )
-            )
+            lista.add(Giocatore(nome = nome, squadra = squadra, ruolo = ruolo, fonti = fonti))
         }
         return lista
     }
@@ -183,6 +184,62 @@ class DataRepository(
             val prob = obj.optDouble("probabilita", obj.optDouble("valore", 65.0))
             val stato = obj.optString("stato", "")
             entryMap[fonte] = DettaglioFonte(valore = prob, stato = stato)
+        }
+        return map
+    }
+
+    private fun parseGiornataJson(raw: String): Map<String, DettaglioFonte> {
+        val map = mutableMapOf<String, DettaglioFonte>()
+        val trimmed = raw.trim()
+        val array = when {
+            trimmed.startsWith("[") -> JSONArray(trimmed)
+            trimmed.startsWith("{") -> {
+                val obj = JSONObject(trimmed)
+                obj.optJSONArray("giocatori")
+                    ?: obj.optJSONArray("indisponibili")
+                    ?: obj.optJSONArray("rosa")
+                    ?: JSONArray()
+            }
+            else -> JSONArray()
+        }
+
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            val nome = obj.optString("nome").ifBlank { obj.optString("name") }.trim()
+            if (nome.isBlank()) continue
+            val chiave = LineupEngine.normalizzaTesto(nome)
+
+            val statoGrezz = obj.optString("stato").ifBlank { obj.optString("condizione") }
+            val mv = if (obj.has("media_voto")) obj.optDouble("media_voto", -1.0)
+            else if (obj.has("mv")) obj.optDouble("mv", -1.0)
+            else -1.0
+
+            val prob = if (obj.has("probabilita")) {
+                obj.optDouble("probabilita", 60.0)
+            } else if (mv > 0.0) {
+                ((mv - 5.0) * 35.0).coerceIn(10.0, 95.0)
+            } else {
+                60.0
+            }
+
+            val statoFormattato = buildString {
+                if (statoGrezz.isNotBlank()) append(statoGrezz)
+                if (mv > 0.0) {
+                    if (isNotEmpty()) append(" · ")
+                    append("MV ${String.format(Locale.ITALIAN, "%.2f", mv)}")
+                }
+            }
+
+            val probFinale = if (
+                statoGrezz.lowercase(Locale.ITALIAN).contains("squal") ||
+                statoGrezz.lowercase(Locale.ITALIAN).contains("inf")
+            ) {
+                0.0
+            } else {
+                prob
+            }
+
+            map[chiave] = DettaglioFonte(valore = probFinale, stato = statoFormattato)
         }
         return map
     }
@@ -226,42 +283,55 @@ class DataRepository(
         nomeGiocatore: String,
         testoFantamenne: String
     ): DettaglioFonte? {
-        if (testoFantamenne.length < 60) return null
-        val nomeNorm = LineupEngine.normalizzaTesto(nomeGiocatore)
-        val cognome = nomeNorm.split(" ").firstOrNull { it.length >= 4 }.orEmpty()
-        val idx = when {
-            nomeNorm.isNotBlank() && testoFantamenne.contains(nomeNorm) -> testoFantamenne.indexOf(nomeNorm)
-            cognome.isNotBlank() && testoFantamenne.contains(" $cognome ") -> testoFantamenne.indexOf(" $cognome ")
-            else -> -1
-        }
-        if (idx < 0) return null
+        if (testoFantamenne.length < 30) return null
 
-        val finestra = testoFantamenne.substring(
-            maxOf(0, idx - 40),
-            minOf(testoFantamenne.length, idx + 90)
+        val testoNorm = LineupEngine.normalizzaTesto(testoFantamenne)
+        val partiNome = LineupEngine.normalizzaTesto(nomeGiocatore)
+            .split(" ")
+            .filter { it.length >= 3 }
+
+        if (partiNome.isEmpty()) return null
+
+        val idx = partiNome.firstNotNullOfOrNull { parte ->
+            val pos = testoNorm.indexOf(parte)
+            if (pos >= 0) pos else null
+        } ?: return null
+
+        val finestra = testoNorm.substring(
+            maxOf(0, idx - 25),
+            minOf(testoNorm.length, idx + 140)
         )
-        val stato = when {
+
+        val statoDisciplinare = when {
             finestra.contains("squal") -> "Squalificato"
             finestra.contains("inf") || finestra.contains("lesion") || finestra.contains("ko") -> "Infortunato"
             else -> ""
         }
-        val matchVoto = Regex("\\b([4-9](?:[.,]\\d{1,2})|10(?:[.,]0)?)\\b").find(finestra)
-        val voto = matchVoto?.groupValues?.getOrNull(1)?.replace(",", ".")?.toDoubleOrNull()
+
+        val voto = Regex("\\b([4-9])\\s*[.,]?\\s*(\\d{1,2})\\b")
+            .findAll(finestra)
+            .mapNotNull { match ->
+                val intero = match.groupValues[1].toIntOrNull() ?: return@mapNotNull null
+                val dec = match.groupValues[2]
+                "$intero.$dec".toDoubleOrNull()?.takeIf { it in 4.0..10.0 }
+            }
+            .firstOrNull()
 
         return if (voto != null) {
-            val probDaVoto = if (stato == "Squalificato" || stato == "Infortunato") {
+            val probDaVoto = if (statoDisciplinare.isNotBlank()) {
                 0.0
             } else {
                 ((voto - 5.0) * 35.0).coerceIn(10.0, 95.0)
             }
-            val etichettaStato = if (stato.isNotBlank()) {
-                "$stato · MV ${String.format(Locale.ITALIAN, "%.2f", voto)}"
+            val mvTesto = "MV ${String.format(Locale.ITALIAN, "%.2f", voto)}"
+            val statoFinale = if (statoDisciplinare.isNotBlank()) {
+                "$statoDisciplinare · $mvTesto"
             } else {
-                "MV ${String.format(Locale.ITALIAN, "%.2f", voto)}"
+                mvTesto
             }
-            DettaglioFonte(valore = probDaVoto, stato = etichettaStato)
-        } else if (stato.isNotBlank()) {
-            DettaglioFonte(valore = 0.0, stato = stato)
+            DettaglioFonte(valore = probDaVoto, stato = statoFinale)
+        } else if (statoDisciplinare.isNotBlank()) {
+            DettaglioFonte(valore = 0.0, stato = statoDisciplinare)
         } else {
             null
         }
