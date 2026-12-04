@@ -1,12 +1,16 @@
 package com.winningeleven.app
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,12 +19,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -33,8 +38,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,10 +66,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -77,39 +84,26 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// Palette moderna, vivace e giovanile su campo verde
 private val VerdeCampoBase = Color(0xFF166534)
 private val VerdeCampoStripe = Color(0xFF1E7E43)
-private val LineeCampoBright = Color(0xFFE2FBE8).copy(alpha = 0.45f)
+private val LineeCampoBright = Color(0xFFE2FBE8).copy(alpha = 0.50f)
 private val GialloNeon = Color(0xFFFACC15)
 private val CianoAccento = Color(0xFF38BDF8)
 private val CoralloAccento = Color(0xFFFB7185)
 private val MentaAccento = Color(0xFF4ADE80)
-private val CardVetroScuro = Color(0xFF092A17).copy(alpha = 0.78f)
-private val TopBottomBarScuro = Color(0xFF072112).copy(alpha = 0.95f)
+private val CardTrasparente = Color(0xFF092A17).copy(alpha = 0.34f)
+private val TopBottomBarScuro = Color(0xFF072112).copy(alpha = 0.94f)
 
 private val RossoProb = Color(0xFFEF4444)
 private val GialloProb = Color(0xFFFACC15)
 private val VerdeProb = Color(0xFF22C55E)
 
-private data class ModuloTattico(
-    val nome: String,
+private data class ModuloValidato(
+    val etichetta: String,
     val difensori: Int,
     val centrocampisti: Int,
-    val attaccanti: Int
-)
-
-private val MODULI_DISPONIBILI = listOf(
-    ModuloTattico("4-3-3", 4, 3, 3),
-    ModuloTattico("4-4-2", 4, 4, 2),
-    ModuloTattico("3-5-2", 3, 5, 2),
-    ModuloTattico("3-4-3", 3, 4, 3),
-    ModuloTattico("4-2-3-1", 4, 5, 1),
-    ModuloTattico("5-3-2", 5, 3, 2),
-    ModuloTattico("5-4-1", 5, 4, 1),
-    ModuloTattico("4-3-2-1", 4, 5, 1),
-    ModuloTattico("3-4-1-2", 3, 5, 2),
-    ModuloTattico("4-1-4-1", 4, 5, 1)
+    val attaccanti: Int,
+    val notaRegole: String
 )
 
 private val WinningElevenColors = lightColorScheme(
@@ -122,7 +116,7 @@ private val WinningElevenColors = lightColorScheme(
     secondaryContainer = Color(0xFF1E3A8A),
     onSecondaryContainer = CianoAccento,
     background = VerdeCampoBase,
-    surface = CardVetroScuro,
+    surface = CardTrasparente,
     onSurface = GialloNeon,
     onSurfaceVariant = CianoAccento
 )
@@ -136,7 +130,68 @@ fun WinningElevenTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SfondoCampoVerticaleModerno(modifier: Modifier = Modifier) {
+private fun CoppaStilizzata(
+    modifier: Modifier = Modifier,
+    colore: Color = GialloNeon
+) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = 2.2f, cap = StrokeCap.Round)
+
+        // Coppa superiore arrotondata
+        val coppaPath = Path().apply {
+            moveTo(w * 0.24f, h * 0.16f)
+            lineTo(w * 0.76f, h * 0.16f)
+            quadraticTo(w * 0.74f, h * 0.56f, w * 0.50f, h * 0.60f)
+            quadraticTo(w * 0.26f, h * 0.56f, w * 0.24f, h * 0.16f)
+            close()
+        }
+        drawPath(path = coppaPath, color = colore, style = stroke)
+
+        // Manici laterali
+        drawArc(
+            color = colore,
+            startAngle = -80f,
+            sweepAngle = 160f,
+            useCenter = false,
+            topLeft = Offset(w * 0.10f, h * 0.20f),
+            size = Size(w * 0.16f, h * 0.26f),
+            style = stroke
+        )
+        drawArc(
+            color = colore,
+            startAngle = 100f,
+            sweepAngle = 160f,
+            useCenter = false,
+            topLeft = Offset(w * 0.74f, h * 0.20f),
+            size = Size(w * 0.16f, h * 0.26f),
+            style = stroke
+        )
+
+        // Gambo e basamento
+        drawLine(
+            color = colore,
+            start = Offset(w * 0.50f, h * 0.60f),
+            end = Offset(w * 0.50f, h * 0.80f),
+            strokeWidth = 2.2f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = colore,
+            start = Offset(w * 0.28f, h * 0.84f),
+            end = Offset(w * 0.72f, h * 0.84f),
+            strokeWidth = 2.6f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun SfondoCampoVerticaleRiquadrato(
+    modifier: Modifier = Modifier,
+    paddingEsterno: PaddingValues = PaddingValues(0.dp)
+) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -146,7 +201,11 @@ private fun SfondoCampoVerticaleModerno(modifier: Modifier = Modifier) {
                 )
             )
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingEsterno)
+        ) {
             val w = size.width
             val h = size.height
 
@@ -155,46 +214,55 @@ private fun SfondoCampoVerticaleModerno(modifier: Modifier = Modifier) {
             for (i in 0 until bande) {
                 if (i % 2 == 1) {
                     drawRect(
-                        color = VerdeCampoStripe.copy(alpha = 0.85f),
+                        color = VerdeCampoStripe.copy(alpha = 0.80f),
                         topLeft = Offset(0f, i * altezzaBanda),
                         size = Size(w, altezzaBanda)
                     )
                 }
             }
 
-            val margineX = w * 0.06f
-            val margineY = h * 0.04f
+            // Riquadro del campo proporzionato all'area visibile dell'app
+            val margineX = w * 0.05f
+            val margineY = h * 0.03f
             val campoW = w - (margineX * 2f)
             val campoH = h - (margineY * 2f)
-            val tratto = Stroke(width = 4f)
+            val tratto = Stroke(width = 3.5f)
 
-            drawRect(
+            drawRoundRect(
                 color = LineeCampoBright,
                 topLeft = Offset(margineX, margineY),
                 size = Size(campoW, campoH),
+                cornerRadius = CornerRadius(8f, 8f),
                 style = tratto
             )
 
+            // Linea e cerchio di centrocampo + dischetto
             val centroY = h * 0.5f
             drawLine(
                 color = LineeCampoBright,
                 start = Offset(margineX, centroY),
                 end = Offset(w - margineX, centroY),
-                strokeWidth = 4f
+                strokeWidth = 3.5f
             )
             drawCircle(
                 color = LineeCampoBright,
-                radius = minOf(campoW, campoH) * 0.17f,
+                radius = minOf(campoW, campoH) * 0.16f,
                 center = Offset(w * 0.5f, centroY),
                 style = tratto
             )
+            drawCircle(
+                color = LineeCampoBright,
+                radius = 4.5f,
+                center = Offset(w * 0.5f, centroY)
+            )
 
-            val areaW = campoW * 0.56f
+            // Area di rigore e area piccola in alto e in basso
+            val areaW = campoW * 0.58f
             val areaH = campoH * 0.14f
             val areaX = (w - areaW) * 0.5f
 
             val piccolaW = campoW * 0.28f
-            val piccolaH = campoH * 0.06f
+            val piccolaH = campoH * 0.055f
             val piccolaX = (w - piccolaW) * 0.5f
 
             drawRect(
@@ -225,11 +293,11 @@ private fun SfondoCampoVerticaleModerno(modifier: Modifier = Modifier) {
 
         Text(
             text = "WINNING ELEVEN",
-            color = GialloNeon.copy(alpha = 0.22f),
+            color = GialloNeon.copy(alpha = 0.24f),
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Black,
-            fontSize = 24.sp,
-            letterSpacing = 4.sp,
+            fontSize = 22.sp,
+            letterSpacing = 3.5.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.Center)
@@ -248,6 +316,46 @@ private fun coloreRuolo(ruolo: String): Color {
     }
 }
 
+private fun validaModuloPersonalizzato(input: String): ModuloValidato {
+    val numeri = Regex("\\d+").findAll(input).mapNotNull { it.value.toIntOrNull() }.toList()
+    if (numeri.size < 2) {
+        return ModuloValidato(
+            etichetta = "4-3-3",
+            difensori = 4,
+            centrocampisti = 3,
+            attaccanti = 3,
+            notaRegole = "Formato non valido: applicato 4-3-3 (1P, min 3D, max 3A)."
+        )
+    }
+
+    var dif = numeri[0].coerceAtLeast(3)
+    var att = if (numeri.size >= 3) numeri.last().coerceAtMost(3) else 2
+    if (dif + att > 10) {
+        att = (10 - dif).coerceIn(1, 3)
+    }
+    var cen = 10 - dif - att
+    if (cen < 0) {
+        dif = (10 - att).coerceAtLeast(3)
+        cen = (10 - dif - att).coerceAtLeast(0)
+    }
+
+    val etichetta = "$dif-$cen-$att"
+    val modificato = etichetta != input.trim()
+    val nota = if (modificato) {
+        "Adattato a $etichetta (1P, min 3D, max 3A, 10 giocatori campo)."
+    } else {
+        "Modulo valido: 1P + $dif D + $cen C + $att A."
+    }
+
+    return ModuloValidato(
+        etichetta = etichetta,
+        difensori = dif,
+        centrocampisti = cen,
+        attaccanti = att,
+        notaRegole = nota
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WinningElevenScreen(
@@ -261,10 +369,21 @@ fun WinningElevenScreen(
 ) {
     // 0 = Rosa, 1 = Top 11, 2 = Modulo, 3 = Pesi Fonti
     var sezioneCorrente by remember { mutableIntStateOf(0) }
-    var moduloSelezionato by remember { mutableStateOf(MODULI_DISPONIBILI.first()) }
+    var testoModulo by remember { mutableStateOf("4-3-3") }
     var filtroRicerca by remember { mutableStateOf("") }
     var giocatoreSelezionato by remember { mutableStateOf<RisultatoSquadra?>(null) }
     var mostraInfoApp by remember { mutableStateOf(false) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "rotazione_ricarica")
+    val angoloRotazione by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "angolo_ricarica"
+    )
 
     val listaMostrata = remember(risultati, sezioneCorrente, filtroRicerca) {
         val base = if (sezioneCorrente == 1) {
@@ -283,8 +402,12 @@ fun WinningElevenScreen(
         }
     }
 
-    val undiciModulo = remember(risultati, moduloSelezionato) {
-        selezionaPerModulo(risultati, moduloSelezionato)
+    val moduloValidato = remember(testoModulo) {
+        validaModuloPersonalizzato(testoModulo)
+    }
+
+    val undiciModulo = remember(risultati, moduloValidato) {
+        selezionaPerModuloValidato(risultati, moduloValidato)
     }
 
     Scaffold(
@@ -307,20 +430,8 @@ fun WinningElevenScreen(
                                 letterSpacing = 0.8.sp,
                                 color = GialloNeon
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Surface(
-                                color = CianoAccento.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    text = "LIVE",
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CianoAccento
-                                )
-                            }
+                            Spacer(modifier = Modifier.width(7.dp))
+                            CoppaStilizzata(colore = GialloNeon)
                         }
                         if (ultimoAggiornamento.isNotBlank()) {
                             Text(
@@ -339,10 +450,10 @@ fun WinningElevenScreen(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Ricarica dati",
-                            tint = MentaAccento
+                            tint = MentaAccento,
+                            modifier = Modifier.rotate(if (isLoading) angoloRotazione else 0f)
                         )
                     }
-                    // Apre subito il popup Info
                     IconButton(onClick = { mostraInfoApp = true }) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
@@ -382,7 +493,7 @@ fun WinningElevenScreen(
                 NavigationBarItem(
                     selected = sezioneCorrente == 2,
                     onClick = { sezioneCorrente = 2 },
-                    icon = { Icon(Icons.Default.GridView, contentDescription = null) },
+                    icon = { Icon(Icons.Default.Edit, contentDescription = null) },
                     label = { Text("Modulo", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
                     colors = itemColors
                 )
@@ -397,7 +508,7 @@ fun WinningElevenScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            SfondoCampoVerticaleModerno()
+            SfondoCampoVerticaleRiquadrato(paddingEsterno = innerPadding)
 
             Box(
                 modifier = Modifier
@@ -435,9 +546,10 @@ fun WinningElevenScreen(
                     }
 
                     sezioneCorrente == 2 -> {
-                        SchermataModulo(
-                            moduloSelezionato = moduloSelezionato,
-                            onModuloChange = { moduloSelezionato = it },
+                        SchermataModuloLibero(
+                            testoModulo = testoModulo,
+                            onTestoModuloChange = { testoModulo = it },
+                            moduloValidato = moduloValidato,
                             undici = undiciModulo,
                             onSelezionaGiocatore = { giocatoreSelezionato = it }
                         )
@@ -466,9 +578,9 @@ fun WinningElevenScreen(
     }
 }
 
-private fun selezionaPerModulo(
+private fun selezionaPerModuloValidato(
     risultati: List<RisultatoSquadra>,
-    modulo: ModuloTattico
+    modulo: ModuloValidato
 ): List<Pair<String, RisultatoSquadra>> {
     val ordinati = risultati.sortedByDescending { it.probPesata }
     val usati = mutableSetOf<Int>()
@@ -502,52 +614,66 @@ private fun selezionaPerModulo(
     return formazioni
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SchermataModulo(
-    moduloSelezionato: ModuloTattico,
-    onModuloChange: (ModuloTattico) -> Unit,
+private fun SchermataModuloLibero(
+    testoModulo: String,
+    onTestoModuloChange: (String) -> Unit,
+    moduloValidato: ModuloValidato,
     undici: List<Pair<String, RisultatoSquadra>>,
     onSelezionaGiocatore: (RisultatoSquadra) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {
-            Text(
-                text = "MODULO · ${moduloSelezionato.nome}",
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = GialloNeon
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = CardTrasparente)
             ) {
-                MODULI_DISPONIBILI.forEach { modulo ->
-                    val selezionato = modulo.nome == moduloSelezionato.nome
-                    FilterChip(
-                        selected = selezionato,
-                        onClick = { onModuloChange(modulo) },
+                Column(modifier = Modifier.padding(10.dp)) {
+                    Text(
+                        text = "SCRIVI IL TUO MODULO (1P · min 3D · max 3A)",
+                        fontFamily = FontFamily.SansSerif,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GialloNeon
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = testoModulo,
+                        onValueChange = onTestoModuloChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
                         shape = RoundedCornerShape(10.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GialloNeon
+                        ),
                         label = {
                             Text(
-                                text = modulo.nome,
-                                fontFamily = FontFamily.Monospace,
+                                text = "Es. 4-3-3, 3-5-2, 4-4-2",
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                color = CianoAccento
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = CardVetroScuro,
-                            labelColor = CianoAccento,
-                            selectedContainerColor = GialloNeon,
-                            selectedLabelColor = Color(0xFF052E16)
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = CardTrasparente,
+                            unfocusedContainerColor = CardTrasparente,
+                            focusedBorderColor = GialloNeon,
+                            unfocusedBorderColor = CianoAccento.copy(alpha = 0.6f),
+                            cursorColor = GialloNeon
                         )
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = moduloValidato.notaRegole,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MentaAccento
                     )
                 }
             }
@@ -564,7 +690,7 @@ private fun SchermataModulo(
                 onClick = { onSelezionaGiocatore(item) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = CardVetroScuro)
+                colors = CardDefaults.cardColors(containerColor = CardTrasparente)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
                     Row(
@@ -577,7 +703,7 @@ private fun SchermataModulo(
                             modifier = Modifier.weight(1f)
                         ) {
                             Surface(
-                                color = badgeColor.copy(alpha = 0.2f),
+                                color = badgeColor.copy(alpha = 0.22f),
                                 shape = RoundedCornerShape(6.dp)
                             ) {
                                 Text(
@@ -675,7 +801,7 @@ private fun DialogInfoApp(onDismiss: () -> Unit) {
                 )
                 HorizontalDivider(color = GialloNeon.copy(alpha = 0.2f))
                 Text(
-                    text = "Calcola la probabilità di titolarità della tua rosa incrociando le fonti con pesi e moduli su misura.",
+                    text = "Calcola la probabilità di titolarità della tua rosa incrociando le fonti con pesi e moduli personalizzati.",
                     fontSize = 12.sp,
                     color = GialloNeon
                 )
@@ -716,7 +842,7 @@ private fun SchermataGiocatori(
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = CoralloAccento.copy(alpha = 0.22f)
+                        containerColor = CoralloAccento.copy(alpha = 0.25f)
                     )
                 ) {
                     Row(
@@ -754,8 +880,8 @@ private fun SchermataGiocatori(
                 ),
                 label = { Text("Cerca giocatore o squadra", fontSize = 11.sp, color = CianoAccento) },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = CardVetroScuro,
-                    unfocusedContainerColor = CardVetroScuro,
+                    focusedContainerColor = CardTrasparente,
+                    unfocusedContainerColor = CardTrasparente,
                     focusedBorderColor = GialloNeon,
                     unfocusedBorderColor = CianoAccento.copy(alpha = 0.5f),
                     cursorColor = GialloNeon
@@ -813,7 +939,7 @@ private fun CardGiocatore(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = CardVetroScuro)
+        colors = CardDefaults.cardColors(containerColor = CardTrasparente)
     ) {
         Column(
             modifier = Modifier
@@ -830,7 +956,7 @@ private fun CardGiocatore(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        color = ruoloColore.copy(alpha = 0.2f),
+                        color = ruoloColore.copy(alpha = 0.22f),
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
@@ -853,10 +979,11 @@ private fun CardGiocatore(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        // Scritta secondaria trasparente per lasciar intravedere il campo
                         Text(
                             text = infoSecondaria,
                             fontSize = 10.sp,
-                            color = CianoAccento,
+                            color = GialloNeon.copy(alpha = 0.28f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -932,7 +1059,7 @@ private fun SchermataPesiFonti(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = CardVetroScuro)
+                colors = CardDefaults.cardColors(containerColor = CardTrasparente)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Row(
