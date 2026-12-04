@@ -196,3 +196,14 @@ private fun CoppaStilizzata(
             start = Offset(w * 0.50f, h * 0.60f),
             end = Offset(w * 0.50f, h * 0.80f),
             strokeWidth = 2.
+val bande = 8
+val altezzaBanda: Float = h / bande.toFloat()
+for (i in 0 until bande) {
+    if (i % 2 == 1) {
+        drawRect(
+            color = stripeColor.copy(alpha = 0.65f),
+            topLeft = Offset(0f, i.toFloat() * altezzaBanda),
+            size = Size(w, altezzaBanda)
+        )
+    }
+}
