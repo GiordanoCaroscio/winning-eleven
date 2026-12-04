@@ -33,7 +33,7 @@ object LineupEngine {
         return squadreAlias[base] ?: base
     }
 
-    fun calcolaProbabilitaRosa(
+        fun calcolaProbabilitaRosa(
         rosa: List<GiocatoreRosa>,
         probabili: List<GiocatoreProbabile>,
         pesi: PesiFonti
@@ -43,12 +43,19 @@ object LineupEngine {
         return rosa.map { membroRosa ->
             val sqRosa = normalizzaSquadra(membroRosa.squadra)
             val nomeRosa = normalizzaTesto(membroRosa.nome)
+            val cognomeRosa = nomeRosa.substringBefore(" ").trim()
 
             val match = probabili.firstOrNull { cand ->
-                normalizzaSquadra(cand.squadra) == sqRosa &&
-                    (normalizzaTesto(cand.nome) == nomeRosa ||
-                        normalizzaTesto(cand.nome).contains(nomeRosa) ||
-                        nomeRosa.contains(normalizzaTesto(cand.nome)))
+                val sqCand = normalizzaSquadra(cand.squadra)
+                val nomeCand = normalizzaTesto(cand.nome)
+
+                val squadraOk = sqRosa.isBlank() || sqCand == sqRosa
+                val nomeOk = nomeCand == nomeRosa ||
+                    nomeCand.contains(nomeRosa) ||
+                    nomeRosa.contains(nomeCand) ||
+                    (cognomeRosa.length >= 4 && (nomeCand == cognomeRosa || nomeCand.startsWith("$cognomeRosa ") || nomeCand.contains(" $cognomeRosa")))
+
+                squadraOk && nomeOk
             }
 
             if (match == null) {
@@ -103,6 +110,8 @@ object LineupEngine {
 
                 RisultatoSquadra(
                     giocatore = match.copy(
+                        nome = membroRosa.nome,
+                        squadra = if (membroRosa.squadra.isNotBlank()) membroRosa.squadra else match.squadra,
                         ruolo = if (match.ruolo.isBlank()) membroRosa.ruolo else match.ruolo
                     ),
                     nellaRosa = true,
@@ -114,6 +123,7 @@ object LineupEngine {
             }
         }.sortedByDescending { it.probPesata }
     }
+
 
     fun estraiTopUndici(classifica: List<RisultatoSquadra>, dimensione: Int = 11): List<RisultatoSquadra> {
         return classifica.take(dimensione)
