@@ -1,126 +1,14 @@
 package com.winningeleven.app
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-data class DettaglioFonte(
-    val valore: Double = 0.0,
-    val stato: String = ""
-)
-
-data class Giocatore(
-    val nome: String,
-    val squadra: String = "",
-    val ruolo: String = "",
-    val probTitolarita: Double = 0.0,
-    val fonti: Map<String, DettaglioFonte> = emptyMap()
-)
-
-data class RisultatoSquadra(
-    val giocatore: Giocatore,
-    val probPesata: Double,
-    val statoSintetico: String
-)
-
-data class PesiFonti(
-    val gazzetta: Double = 1.0,
-    val fantacalcio: Double = 1.0,
-    val sosFanta: Double = 1.0,
-    val fantaPiu3: Double = 1.0,
-    val skySport: Double = 1.0,
-    val tuttoIlCalcio: Double = 1.0
-)
-
-data class RisultatoCaricamento(
-    val giocatori: List<Giocatore>,
-    val ultimoAggiornamento: String,
-    val errore: String? = null
-)
-
-object LineupEngine {
-
-    fun normalizzaTesto(testo: String): String {
-        return testo
-            .lowercase(Locale.ITALIAN)
-            .replace(Regex("[^a-zàèéìòù0-9\\s]"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-    }
-
-    fun calcolaRisultati(
-        giocatori: List<Giocatore>,
-        pesi: PesiFonti
-    ): List<RisultatoSquadra> {
-        return giocatori.map { g ->
-            val mappaPesi = mapOf(
-                "gazzetta" to pesi.gazzetta,
-                "fantacalcio" to pesi.fantacalcio,
-                "sos_fanta" to pesi.sosFanta,
-                "fanta_piu_3" to pesi.fantaPiu3,
-                "sky_sport" to pesi.skySport,
-                "tutto_il_calcio" to pesi.tuttoIlCalcio,
-                "fantamenne" to 1.0
-            )
-
-            var sommaPesata = 0.0
-            var sommaPesi = 0.0
-            val stati = mutableListOf<String>()
-
-            g.fonti.forEach { (chiave, dett) ->
-                val peso = mappaPesi[chiave.lowercase(Locale.ITALIAN)] ?: 1.0
-                if (peso > 0.0 && dett.valore > 0.0) {
-                    sommaPesata += dett.valore * peso
-                    sommaPesi += peso
-                }
-                if (dett.stato.isNotBlank()) {
-                    stati.add(dett.stato.trim())
-                }
-            }
-
-            val probFinale = when {
-                sommaPesi > 0.0 -> (sommaPesata / sommaPesi).coerceIn(0.0, 100.0)
-                g.probTitolarita > 0.0 -> g.probTitolarita.coerceIn(0.0, 100.0)
-                else -> 50.0
-            }
-
-            val sintesi = if (stati.isNotEmpty()) {
-                stati.distinct().joinToString(" · ")
-            } else {
-                quandoProbabilita(probFinale)
-            }
-
-            RisultatoSquadra(
-                giocatore = g,
-                probPesata = probFinale,
-                statoSintetico = sintesi
-            )
-        }.sortedByDescending { it.probPesata }
-    }
-
-    fun estraiTopUndici(
-        risultati: List<RisultatoSquadra>,
-        limite: Int = 11
-    ): List<RisultatoSquadra> {
-        return risultati.sortedByDescending { it.probPesata }.take(limite)
-    }
-
-    private fun quandoProbabilita(prob: Double): String {
-        return when {
-            prob >= 75.0 -> "Titolare probabile"
-            prob >= 45.0 -> "Ballottaggio"
-            else -> "Panchina / Rischio"
-        }
-    }
-}
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 class DataRepository(
     private val rosaUrl: String = DEFAULT_ROSA_URL,
@@ -129,7 +17,6 @@ class DataRepository(
     private val fantacalcioUrl: String = DEFAULT_FANTACALCIO_URL,
     private val fantamenneUrl: String = DEFAULT_FANTAMENNE_URL
 ) {
-
     companion object {
         const val DEFAULT_ROSA_URL =
             "https://raw.githubusercontent.com/GiordanoCaroscio/winning-eleven/main/data/rosa.json"
@@ -143,33 +30,240 @@ class DataRepository(
             "http://fantamenne.altervista.org/rv.htm?Sq=7&Quot=1&Invia=++Vai++"
     }
 
-    suspend fun caricaDati(usaFontiLive: Boolean = true): RisultatoCaricamento =
-        withContext(Dispatchers.IO) {
-            val timestamp = SimpleDateFormat("dd/MM HH:mm", Locale.ITALIAN).format(Date())
-            val errori = mutableListOf<String>()
+    suspend fun caricaDati(pesi: PesiFonti): StatoDati = withContext(Dispatchers.IO) {
+        try {
+            val rosaJsonRaw = scaricaTesto(rosaUrl)
+            val probabiliJsonRaw = runCatching { scaricaTesto(probabiliUrl) }.getOrNull()
 
-            val rosaRaw = runCatching { scaricaTestoHttp(rosaUrl) }.getOrElse {
-                errori.add("Rosa JSON non raggiungibile")
-                ""
+            val giocatoriBase = parseRosaJson(rosaJsonRaw)
+            val probabiliMap = probabiliJsonRaw?.let { parseProbabiliJson(it) }.orEmpty()
+
+            val gazzettaTesto = runCatching { pulisciHtml(scaricaTesto(gazzettaUrl)) }.getOrDefault("")
+            val fantacalcioTesto = runCatching { pulisciHtml(scaricaTesto(fantacalcioUrl)) }.getOrDefault("")
+            val fantamenneTesto = runCatching { pulisciHtml(scaricaTesto(fantamenneUrl)) }.getOrDefault("")
+
+            val giocatoriArricchiti = giocatoriBase.map { giocatore ->
+                val fontiCombinate = giocatore.fonti.toMutableMap()
+
+                probabiliMap[LineupEngine.normalizzaTesto(giocatore.nome)]?.let { extraFonti ->
+                    fontiCombinate.putAll(extraFonti)
+                }
+
+                estraiDettaglioDaTesto(giocatore.nome, gazzettaTesto, baseValore = 70.0)?.let {
+                    fontiCombinate["gazzetta"] = it
+                }
+                estraiDettaglioDaTesto(giocatore.nome, fantacalcioTesto, baseValore = 68.0)?.let {
+                    fontiCombinate["fantacalcio"] = it
+                }
+                estraiDettaglioFantamenne(giocatore.nome, fantamenneTesto)?.let {
+                    fontiCombinate["fantamenne"] = it
+                }
+
+                giocatore.copy(fonti = fontiCombinate)
             }
-            val probabiliRaw = runCatching { scaricaTestoHttp(probabiliUrl) }.getOrElse {
-                errori.add("Probabili JSON non raggiungibile")
-                ""
+
+            val risultati = LineupEngine.elaboraLista(giocatoriArricchiti, pesi)
+            val ora = SimpleDateFormat("HH:mm:ss", Locale.ITALIAN).format(Date())
+
+            StatoDati(
+                risultati = risultati,
+                ultimoAggiornamento = ora,
+                errore = null
+            )
+        } catch (e: Exception) {
+            StatoDati(
+                risultati = emptyList(),
+                ultimoAggiornamento = "",
+                errore = "Errore caricamento dati: ${e.localizedMessage ?: "connessione non disponibile"}"
+            )
+        }
+    }
+
+    private fun scaricaTesto(urlStr: String): String {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8000
+            readTimeout = 8000
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Android) WinningElevenApp/1.0")
+        }
+        return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }
+
+    private fun pulisciHtml(html: String): String {
+        return LineupEngine.normalizzaTesto(
+            html.replace(Regex("<script.*?</script>", RegexOption.DOT_MATCHES_ALL), " ")
+                .replace(Regex("<style.*?</style>", RegexOption.DOT_MATCHES_ALL), " ")
+                .replace(Regex("<[^>]+>"), " ")
+        )
+    }
+
+    private fun parseRosaJson(raw: String): List<Giocatore> {
+        val trimmed = raw.trim()
+        val array = when {
+            trimmed.startsWith("[") -> JSONArray(trimmed)
+            trimmed.startsWith("{") -> {
+                val obj = JSONObject(trimmed)
+                obj.optJSONArray("rosa")
+                    ?: obj.optJSONArray("giocatori")
+                    ?: obj.optJSONArray("players")
+                    ?: JSONArray()
+            }
+            else -> JSONArray()
+        }
+
+        val lista = mutableListOf<Giocatore>()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val nome = item.optString("nome").ifBlank { item.optString("name") }.trim()
+            if (nome.isBlank()) continue
+
+            val squadra = item.optString("squadra").ifBlank { item.optString("team") }.trim()
+            val ruolo = item.optString("ruolo").ifBlank { item.optString("role") }.trim()
+            val fonti = mutableMapOf<String, DettaglioFonte>()
+
+            item.optJSONObject("fonti")?.let { fontiObj ->
+                val keys = fontiObj.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val v = fontiObj.opt(key)
+                    if (v is JSONObject) {
+                        fonti[key] = DettaglioFonte(
+                            valore = v.optDouble("valore", 50.0),
+                            stato = v.optString("stato", "")
+                        )
+                    } else if (v is Number) {
+                        fonti[key] = DettaglioFonte(valore = v.toDouble(), stato = "")
+                    }
+                }
             }
 
-            var giocatori = parsificaGiocatori(rosaRaw, probabiliRaw)
+            val statoDiretto = item.optString("stato").ifBlank { item.optString("status") }
+            val probDiretta = if (item.has("probabilita")) item.optDouble("probabilita", -1.0) else -1.0
+            if (probDiretta >= 0.0 || statoDiretto.isNotBlank()) {
+                fonti["base"] = DettaglioFonte(
+                    valore = if (probDiretta >= 0.0) probDiretta else 60.0,
+                    stato = statoDiretto
+                )
+            }
 
-            if (usaFontiLive && giocatori.isNotEmpty()) {
-                val htmlGazzetta = runCatching { scaricaTestoHttp(gazzettaUrl) }.getOrElse { "" }
-                val htmlFantacalcio = runCatching { scaricaTestoHttp(fantacalcioUrl) }.getOrElse { "" }
-                val htmlFantamenne = runCatching { scaricaTestoHttp(fantamenneUrl) }.getOrElse { "" }
+            lista.add(
+                Giocatore(
+                    nome = nome,
+                    squadra = squadra,
+                    ruolo = ruolo,
+                    fonti = fonti
+                )
+            )
+        }
+        return lista
+    }
 
-                val testoGazzetta = LineupEngine.normalizzaTesto(pulisciHtml(htmlGazzetta))
-                val testoFantacalcio = LineupEngine.normalizzaTesto(pulisciHtml(htmlFantacalcio))
-                val testoFantamenne = LineupEngine.normalizzaTesto(pulisciHtml(htmlFantamenne))
+    private fun parseProbabiliJson(raw: String): Map<String, Map<String, DettaglioFonte>> {
+        val map = mutableMapOf<String, MutableMap<String, DettaglioFonte>>()
+        val trimmed = raw.trim()
+        val array = when {
+            trimmed.startsWith("[") -> JSONArray(trimmed)
+            trimmed.startsWith("{") -> {
+                val obj = JSONObject(trimmed)
+                obj.optJSONArray("probabili")
+                    ?: obj.optJSONArray("giocatori")
+                    ?: JSONArray()
+            }
+            else -> JSONArray()
+        }
 
-                giocatori = giocatori.map { g ->
-                    val fontiAggiornate = g.fonti.toMutableMap()
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            val nome = obj.optString("nome").ifBlank { obj.optString("name") }.trim()
+            if (nome.isBlank()) continue
+            val chiaveNome = LineupEngine.normalizzaTesto(nome)
+            val entryMap = map.getOrPut(chiaveNome) { mutableMapOf() }
 
-                    estraiDettaglioPagina(g.nome, testoGazzetta, "Gazzetta")?.let {
-                        fontiAggiornate["gazzetta
+            val fonte = obj.optString("fonte").ifBlank { "web" }
+            val prob = obj.optDouble("probabilita", obj.optDouble("valore", 65.0))
+            val stato = obj.optString("stato", "")
+            entryMap[fonte] = DettaglioFonte(valore = prob, stato = stato)
+        }
+        return map
+    }
+
+    private fun estraiDettaglioDaTesto(
+        nomeGiocatore: String,
+        testoPulito: String,
+        baseValore: Double
+    ): DettaglioFonte? {
+        if (testoPulito.length < 60) return null
+        val nomeNorm = LineupEngine.normalizzaTesto(nomeGiocatore)
+        val cognome = nomeNorm.split(" ").lastOrNull { it.length >= 4 }.orEmpty()
+        val idx = when {
+            nomeNorm.isNotBlank() && testoPulito.contains(nomeNorm) -> testoPulito.indexOf(nomeNorm)
+            cognome.isNotBlank() && testoPulito.contains(" $cognome ") -> testoPulito.indexOf(" $cognome ")
+            else -> -1
+        }
+        if (idx < 0) return null
+
+        val finestra = testoPulito.substring(
+            maxOf(0, idx - 30),
+            minOf(testoPulito.length, idx + 80)
+        )
+        val stato = when {
+            finestra.contains("squal") -> "Squalificato"
+            finestra.contains("inf") || finestra.contains("lesion") || finestra.contains("ko") -> "Infortunato"
+            finestra.contains("ballott") -> "Ballottaggio"
+            finestra.contains("panch") -> "Panchina"
+            else -> "Titolare"
+        }
+        val valore = when (stato) {
+            "Squalificato", "Infortunato" -> 0.0
+            "Panchina" -> 25.0
+            "Ballottaggio" -> 55.0
+            else -> baseValore
+        }
+        return DettaglioFonte(valore = valore, stato = stato)
+    }
+
+    private fun estraiDettaglioFantamenne(
+        nomeGiocatore: String,
+        testoFantamenne: String
+    ): DettaglioFonte? {
+        if (testoFantamenne.length < 60) return null
+        val nomeNorm = LineupEngine.normalizzaTesto(nomeGiocatore)
+        val cognome = nomeNorm.split(" ").firstOrNull { it.length >= 4 }.orEmpty()
+        val idx = when {
+            nomeNorm.isNotBlank() && testoFantamenne.contains(nomeNorm) -> testoFantamenne.indexOf(nomeNorm)
+            cognome.isNotBlank() && testoFantamenne.contains(" $cognome ") -> testoFantamenne.indexOf(" $cognome ")
+            else -> -1
+        }
+        if (idx < 0) return null
+
+        val finestra = testoFantamenne.substring(
+            maxOf(0, idx - 40),
+            minOf(testoFantamenne.length, idx + 90)
+        )
+        val stato = when {
+            finestra.contains("squal") -> "Squalificato"
+            finestra.contains("inf") || finestra.contains("lesion") || finestra.contains("ko") -> "Infortunato"
+            else -> ""
+        }
+        val matchVoto = Regex("\\b([4-9](?:[.,]\\d{1,2})|10(?:[.,]0)?)\\b").find(finestra)
+        val voto = matchVoto?.groupValues?.getOrNull(1)?.replace(",", ".")?.toDoubleOrNull()
+
+        return if (voto != null) {
+            val probDaVoto = if (stato == "Squalificato" || stato == "Infortunato") {
+                0.0
+            } else {
+                ((voto - 5.0) * 35.0).coerceIn(10.0, 95.0)
+            }
+            val etichettaStato = if (stato.isNotBlank()) {
+                "$stato · MV ${String.format(Locale.ITALIAN, "%.2f", voto)}"
+            } else {
+                "MV ${String.format(Locale.ITALIAN, "%.2f", voto)}"
+            }
+            DettaglioFonte(valore = probDaVoto, stato = etichettaStato)
+        } else if (stato.isNotBlank()) {
+            DettaglioFonte(valore = 0.0, stato = stato)
+        } else {
+            null
+        }
+    }
+}
