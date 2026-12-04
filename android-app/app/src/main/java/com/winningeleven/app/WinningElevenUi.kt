@@ -5,9 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -23,10 +28,13 @@ import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +47,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,8 +62,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
@@ -66,28 +77,54 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val SfondoVerdeLeggero = Color(0xFFEAF3EC)
-private val FasciaCampoLeggera = Color(0xFFDCEBE0)
-private val LineeCampoSobrie = Color(0xFF8EB89B).copy(alpha = 0.55f)
-private val VerdeScuroTesto = Color(0xFF143D25)
-private val VerdeMedioTesto = Color(0xFF3E634C)
-private val OroSobrio = Color(0xFFC59B1B)
-private val OroTestoLeggibile = Color(0xFF7D5D00)
-private val SuperficieCardSobria = Color.White.copy(alpha = 0.90f)
+// Palette moderna, vivace e giovanile su campo verde
+private val VerdeCampoBase = Color(0xFF166534)
+private val VerdeCampoStripe = Color(0xFF1E7E43)
+private val LineeCampoBright = Color(0xFFE2FBE8).copy(alpha = 0.45f)
+private val GialloNeon = Color(0xFFFACC15)
+private val CianoAccento = Color(0xFF38BDF8)
+private val CoralloAccento = Color(0xFFFB7185)
+private val MentaAccento = Color(0xFF4ADE80)
+private val CardVetroScuro = Color(0xFF092A17).copy(alpha = 0.78f)
+private val TopBottomBarScuro = Color(0xFF072112).copy(alpha = 0.95f)
+
+private val RossoProb = Color(0xFFEF4444)
+private val GialloProb = Color(0xFFFACC15)
+private val VerdeProb = Color(0xFF22C55E)
+
+private data class ModuloTattico(
+    val nome: String,
+    val difensori: Int,
+    val centrocampisti: Int,
+    val attaccanti: Int
+)
+
+private val MODULI_DISPONIBILI = listOf(
+    ModuloTattico("4-3-3", 4, 3, 3),
+    ModuloTattico("4-4-2", 4, 4, 2),
+    ModuloTattico("3-5-2", 3, 5, 2),
+    ModuloTattico("3-4-3", 3, 4, 3),
+    ModuloTattico("4-2-3-1", 4, 5, 1),
+    ModuloTattico("5-3-2", 5, 3, 2),
+    ModuloTattico("5-4-1", 5, 4, 1),
+    ModuloTattico("4-3-2-1", 4, 5, 1),
+    ModuloTattico("3-4-1-2", 3, 5, 2),
+    ModuloTattico("4-1-4-1", 4, 5, 1)
+)
 
 private val WinningElevenColors = lightColorScheme(
-    primary = Color(0xFF1E6B3B),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFD6ECE0),
-    onPrimaryContainer = VerdeScuroTesto,
-    secondary = OroSobrio,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF6ECC8),
-    onSecondaryContainer = OroTestoLeggibile,
-    background = SfondoVerdeLeggero,
-    surface = SuperficieCardSobria,
-    onSurface = VerdeScuroTesto,
-    onSurfaceVariant = VerdeMedioTesto
+    primary = Color(0xFF22C55E),
+    onPrimary = Color(0xFF052E16),
+    primaryContainer = Color(0xFF14532D),
+    onPrimaryContainer = GialloNeon,
+    secondary = GialloNeon,
+    onSecondary = Color(0xFF052E16),
+    secondaryContainer = Color(0xFF1E3A8A),
+    onSecondaryContainer = CianoAccento,
+    background = VerdeCampoBase,
+    surface = CardVetroScuro,
+    onSurface = GialloNeon,
+    onSurfaceVariant = CianoAccento
 )
 
 @Composable
@@ -99,90 +136,115 @@ fun WinningElevenTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SfondoCampoVerticaleLeggero(modifier: Modifier = Modifier) {
+private fun SfondoCampoVerticaleModerno(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SfondoVerdeLeggero)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(VerdeCampoBase, Color(0xFF14532D), VerdeCampoBase)
+                )
+            )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Bande orizzontali leggere sul campo verticale
-            val bande = 6
+            val bande = 8
             val altezzaBanda = h / bande
             for (i in 0 until bande) {
                 if (i % 2 == 1) {
                     drawRect(
-                        color = FasciaCampoLeggera,
+                        color = VerdeCampoStripe.copy(alpha = 0.85f),
                         topLeft = Offset(0f, i * altezzaBanda),
                         size = Size(w, altezzaBanda)
                     )
                 }
             }
 
-            // Perimetro del campo in verticale
-            val margineX = w * 0.08f
-            val margineY = h * 0.05f
+            val margineX = w * 0.06f
+            val margineY = h * 0.04f
             val campoW = w - (margineX * 2f)
             val campoH = h - (margineY * 2f)
-            val tratto = Stroke(width = 2.5f)
+            val tratto = Stroke(width = 4f)
 
             drawRect(
-                color = LineeCampoSobrie,
+                color = LineeCampoBright,
                 topLeft = Offset(margineX, margineY),
                 size = Size(campoW, campoH),
                 style = tratto
             )
 
-            // Linea e cerchio di centrocampo
             val centroY = h * 0.5f
             drawLine(
-                color = LineeCampoSobrie,
+                color = LineeCampoBright,
                 start = Offset(margineX, centroY),
                 end = Offset(w - margineX, centroY),
-                strokeWidth = 2.5f
+                strokeWidth = 4f
             )
             drawCircle(
-                color = LineeCampoSobrie,
-                radius = minOf(campoW, campoH) * 0.15f,
+                color = LineeCampoBright,
+                radius = minOf(campoW, campoH) * 0.17f,
                 center = Offset(w * 0.5f, centroY),
                 style = tratto
             )
 
-            // Aree di rigore superiore e inferiore
-            val areaW = campoW * 0.52f
-            val areaH = campoH * 0.13f
+            val areaW = campoW * 0.56f
+            val areaH = campoH * 0.14f
             val areaX = (w - areaW) * 0.5f
 
+            val piccolaW = campoW * 0.28f
+            val piccolaH = campoH * 0.06f
+            val piccolaX = (w - piccolaW) * 0.5f
+
             drawRect(
-                color = LineeCampoSobrie,
+                color = LineeCampoBright,
                 topLeft = Offset(areaX, margineY),
                 size = Size(areaW, areaH),
                 style = tratto
             )
             drawRect(
-                color = LineeCampoSobrie,
+                color = LineeCampoBright,
+                topLeft = Offset(piccolaX, margineY),
+                size = Size(piccolaW, piccolaH),
+                style = tratto
+            )
+            drawRect(
+                color = LineeCampoBright,
                 topLeft = Offset(areaX, margineY + campoH - areaH),
                 size = Size(areaW, areaH),
                 style = tratto
             )
+            drawRect(
+                color = LineeCampoBright,
+                topLeft = Offset(piccolaX, margineY + campoH - piccolaH),
+                size = Size(piccolaW, piccolaH),
+                style = tratto
+            )
         }
 
-        // Scritta centrale sobria in giallo oro
         Text(
             text = "WINNING ELEVEN",
-            color = OroSobrio.copy(alpha = 0.28f),
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
-            letterSpacing = 2.5.sp,
+            color = GialloNeon.copy(alpha = 0.22f),
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Black,
+            fontSize = 24.sp,
+            letterSpacing = 4.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 24.dp)
         )
+    }
+}
+
+private fun coloreRuolo(ruolo: String): Color {
+    return when (ruolo.trim().uppercase().firstOrNull()) {
+        'P' -> CianoAccento
+        'D' -> MentaAccento
+        'C' -> GialloNeon
+        'A' -> CoralloAccento
+        else -> GialloNeon
     }
 }
 
@@ -197,8 +259,9 @@ fun WinningElevenScreen(
     onAggiornaPesi: (PesiFonti) -> Unit,
     onRicaricaDati: () -> Unit
 ) {
-    // 0 = Rosa, 1 = Top 11, 2 = Pesi Fonti
+    // 0 = Rosa, 1 = Top 11, 2 = Modulo, 3 = Pesi Fonti
     var sezioneCorrente by remember { mutableIntStateOf(0) }
+    var moduloSelezionato by remember { mutableStateOf(MODULI_DISPONIBILI.first()) }
     var filtroRicerca by remember { mutableStateOf("") }
     var giocatoreSelezionato by remember { mutableStateOf<RisultatoSquadra?>(null) }
     var mostraInfoApp by remember { mutableStateOf(false) }
@@ -220,29 +283,51 @@ fun WinningElevenScreen(
         }
     }
 
+    val undiciModulo = remember(risultati, moduloSelezionato) {
+        selezionaPerModulo(risultati, moduloSelezionato)
+    }
+
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFFF4F9F5).copy(alpha = 0.95f),
-                    titleContentColor = OroTestoLeggibile,
-                    actionIconContentColor = VerdeScuroTesto
+                    containerColor = TopBottomBarScuro,
+                    titleContentColor = GialloNeon,
+                    actionIconContentColor = GialloNeon
                 ),
                 title = {
                     Column {
-                        Text(
-                            text = "Winning Eleven",
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OroTestoLeggibile
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "WINNING ELEVEN",
+                                fontFamily = FontFamily.SansSerif,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 0.8.sp,
+                                color = GialloNeon
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                color = CianoAccento.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "LIVE",
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CianoAccento
+                                )
+                            }
+                        }
                         if (ultimoAggiornamento.isNotBlank()) {
                             Text(
-                                text = "Aggiornato: $ultimoAggiornamento",
+                                text = "Sync: $ultimoAggiornamento",
+                                fontFamily = FontFamily.Monospace,
                                 fontSize = 10.sp,
-                                color = VerdeMedioTesto,
+                                color = MentaAccento,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -253,14 +338,16 @@ fun WinningElevenScreen(
                     IconButton(onClick = onRicaricaDati, enabled = !isLoading) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Ricarica dati"
+                            contentDescription = "Ricarica dati",
+                            tint = MentaAccento
                         )
                     }
                     // Apre subito il popup Info
                     IconButton(onClick = { mostraInfoApp = true }) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Info app"
+                            contentDescription = "Info app",
+                            tint = GialloNeon
                         )
                     }
                 }
@@ -268,42 +355,49 @@ fun WinningElevenScreen(
         },
         bottomBar = {
             val itemColors = NavigationBarItemDefaults.colors(
-                selectedIconColor = VerdeScuroTesto,
-                selectedTextColor = VerdeScuroTesto,
-                indicatorColor = OroSobrio.copy(alpha = 0.25f),
-                unselectedIconColor = VerdeMedioTesto,
-                unselectedTextColor = VerdeMedioTesto
+                selectedIconColor = Color(0xFF052E16),
+                selectedTextColor = GialloNeon,
+                indicatorColor = GialloNeon,
+                unselectedIconColor = CianoAccento.copy(alpha = 0.85f),
+                unselectedTextColor = GialloNeon.copy(alpha = 0.75f)
             )
             NavigationBar(
-                containerColor = Color(0xFFF4F9F5).copy(alpha = 0.96f),
-                tonalElevation = 2.dp
+                containerColor = TopBottomBarScuro,
+                tonalElevation = 4.dp
             ) {
                 NavigationBarItem(
                     selected = sezioneCorrente == 0,
                     onClick = { sezioneCorrente = 0 },
                     icon = { Icon(Icons.Default.Groups, contentDescription = null) },
-                    label = { Text("Rosa", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
+                    label = { Text("Rosa", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
                     colors = itemColors
                 )
                 NavigationBarItem(
                     selected = sezioneCorrente == 1,
                     onClick = { sezioneCorrente = 1 },
                     icon = { Icon(Icons.Default.SportsSoccer, contentDescription = null) },
-                    label = { Text("Top 11", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
+                    label = { Text("Top 11", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
                     colors = itemColors
                 )
                 NavigationBarItem(
                     selected = sezioneCorrente == 2,
                     onClick = { sezioneCorrente = 2 },
+                    icon = { Icon(Icons.Default.GridView, contentDescription = null) },
+                    label = { Text("Modulo", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                    colors = itemColors
+                )
+                NavigationBarItem(
+                    selected = sezioneCorrente == 3,
+                    onClick = { sezioneCorrente = 3 },
                     icon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                    label = { Text("Pesi Fonti", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
+                    label = { Text("Pesi Fonti", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
                     colors = itemColors
                 )
             }
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            SfondoCampoVerticaleLeggero()
+            SfondoCampoVerticaleModerno()
 
             Box(
                 modifier = Modifier
@@ -316,12 +410,13 @@ fun WinningElevenScreen(
                             modifier = Modifier.align(Alignment.Center),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            CircularProgressIndicator(color = GialloNeon)
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "Caricamento dati...",
+                                text = "Caricamento formazioni...",
                                 fontSize = 12.sp,
-                                color = VerdeScuroTesto
+                                fontWeight = FontWeight.SemiBold,
+                                color = GialloNeon
                             )
                         }
                     }
@@ -335,6 +430,15 @@ fun WinningElevenScreen(
                             onFiltroChange = { filtroRicerca = it },
                             erroreMessaggio = erroreMessaggio,
                             onRicarica = onRicaricaDati,
+                            onSelezionaGiocatore = { giocatoreSelezionato = it }
+                        )
+                    }
+
+                    sezioneCorrente == 2 -> {
+                        SchermataModulo(
+                            moduloSelezionato = moduloSelezionato,
+                            onModuloChange = { moduloSelezionato = it },
+                            undici = undiciModulo,
                             onSelezionaGiocatore = { giocatoreSelezionato = it }
                         )
                     }
@@ -362,19 +466,197 @@ fun WinningElevenScreen(
     }
 }
 
+private fun selezionaPerModulo(
+    risultati: List<RisultatoSquadra>,
+    modulo: ModuloTattico
+): List<Pair<String, RisultatoSquadra>> {
+    val ordinati = risultati.sortedByDescending { it.probPesata }
+    val usati = mutableSetOf<Int>()
+    val formazioni = mutableListOf<Pair<String, RisultatoSquadra>>()
+
+    fun pescaRuolo(reparto: String, letteraRuolo: String, quantita: Int) {
+        var presi = 0
+        ordinati.forEachIndexed { idx, item ->
+            if (presi < quantita && idx !in usati && item.giocatore.ruolo.uppercase().startsWith(letteraRuolo)) {
+                usati.add(idx)
+                formazioni.add(reparto to item)
+                presi += 1
+            }
+        }
+        if (presi < quantita) {
+            ordinati.forEachIndexed { idx, item ->
+                if (presi < quantita && idx !in usati) {
+                    usati.add(idx)
+                    formazioni.add(reparto to item)
+                    presi += 1
+                }
+            }
+        }
+    }
+
+    pescaRuolo("POR", "P", 1)
+    pescaRuolo("DIF", "D", modulo.difensori)
+    pescaRuolo("CEN", "C", modulo.centrocampisti)
+    pescaRuolo("ATT", "A", modulo.attaccanti)
+
+    return formazioni
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SchermataModulo(
+    moduloSelezionato: ModuloTattico,
+    onModuloChange: (ModuloTattico) -> Unit,
+    undici: List<Pair<String, RisultatoSquadra>>,
+    onSelezionaGiocatore: (RisultatoSquadra) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Text(
+                text = "MODULO · ${moduloSelezionato.nome}",
+                fontFamily = FontFamily.SansSerif,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = GialloNeon
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                MODULI_DISPONIBILI.forEach { modulo ->
+                    val selezionato = modulo.nome == moduloSelezionato.nome
+                    FilterChip(
+                        selected = selezionato,
+                        onClick = { onModuloChange(modulo) },
+                        shape = RoundedCornerShape(10.dp),
+                        label = {
+                            Text(
+                                text = modulo.nome,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = CardVetroScuro,
+                            labelColor = CianoAccento,
+                            selectedContainerColor = GialloNeon,
+                            selectedLabelColor = Color(0xFF052E16)
+                        )
+                    )
+                }
+            }
+        }
+
+        itemsIndexed(
+            items = undici,
+            key = { idx, (reparto, item) -> "mod_${reparto}_${item.giocatore.nome}_$idx" }
+        ) { idx, (reparto, item) ->
+            val probFormattata = String.format(Locale.ITALIAN, "%.1f%%", item.probPesata)
+            val badgeColor = coloreRuolo(item.giocatore.ruolo)
+
+            Card(
+                onClick = { onSelezionaGiocatore(item) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = CardVetroScuro)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                color = badgeColor.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = reparto,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = badgeColor
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(7.dp))
+                            Text(
+                                text = "${idx + 1}. ${item.giocatore.nome}",
+                                fontFamily = FontFamily.SansSerif,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = GialloNeon,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = probFormattata,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = GialloNeon
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    BarraTitolaritaGraduata(probabilita = item.probPesata)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarraTitolaritaGraduata(probabilita: Double) {
+    val frazione = (probabilita / 100.0).coerceIn(0.0, 1.0).toFloat()
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color.White.copy(alpha = 0.14f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction = frazione)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(RossoProb, GialloProb, VerdeProb)
+                    )
+                )
+        )
+    }
+}
+
 @Composable
 private fun DialogInfoApp(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFFF7FBF8),
-        titleContentColor = OroTestoLeggibile,
-        textContentColor = VerdeScuroTesto,
+        containerColor = TopBottomBarScuro,
+        titleContentColor = GialloNeon,
+        textContentColor = GialloNeon,
+        shape = RoundedCornerShape(16.dp),
         title = {
             Text(
-                text = "Winning Eleven",
-                fontFamily = FontFamily.Serif,
+                text = "WINNING ELEVEN",
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Black,
+                color = GialloNeon
             )
         },
         text = {
@@ -382,24 +664,32 @@ private fun DialogInfoApp(onDismiss: () -> Unit) {
                 Text(
                     text = "Autore: Giordano Caroscio",
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = OroTestoLeggibile
+                    fontWeight = FontWeight.Bold,
+                    color = CianoAccento
                 )
                 Text(
                     text = "Versione: 1.0.0",
-                    fontSize = 12.sp
-                )
-                HorizontalDivider(color = LineeCampoSobrie)
-                Text(
-                    text = "Calcola la probabilità di titolarità per la rosa aggregando i dati delle fonti sportive con pesi personalizzabili.",
+                    fontFamily = FontFamily.Monospace,
                     fontSize = 12.sp,
-                    color = VerdeMedioTesto
+                    color = MentaAccento
+                )
+                HorizontalDivider(color = GialloNeon.copy(alpha = 0.2f))
+                Text(
+                    text = "Calcola la probabilità di titolarità della tua rosa incrociando le fonti con pesi e moduli su misura.",
+                    fontSize = 12.sp,
+                    color = GialloNeon
                 )
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) {
-                Text("Chiudi", fontSize = 12.sp)
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GialloNeon,
+                    contentColor = Color(0xFF052E16)
+                )
+            ) {
+                Text("OK", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     )
@@ -424,8 +714,9 @@ private fun SchermataGiocatori(
         if (erroreMessaggio != null) {
             item {
                 Card(
+                    shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
+                        containerColor = CoralloAccento.copy(alpha = 0.22f)
                     )
                 ) {
                     Row(
@@ -437,13 +728,13 @@ private fun SchermataGiocatori(
                     ) {
                         Text(
                             text = erroreMessaggio,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            color = GialloNeon,
                             fontSize = 11.sp,
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         TextButton(onClick = onRicarica) {
-                            Text("Riprova", fontSize = 11.sp)
+                            Text("Riprova", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CianoAccento)
                         }
                     }
                 }
@@ -456,31 +747,35 @@ private fun SchermataGiocatori(
                 onValueChange = onFiltroChange,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                shape = RoundedCornerShape(12.dp),
                 textStyle = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 12.sp,
-                    color = VerdeScuroTesto
+                    color = GialloNeon
                 ),
-                label = { Text("Cerca giocatore o squadra", fontSize = 11.sp) },
+                label = { Text("Cerca giocatore o squadra", fontSize = 11.sp, color = CianoAccento) },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = SuperficieCardSobria,
-                    unfocusedContainerColor = SuperficieCardSobria,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = LineeCampoSobrie
+                    focusedContainerColor = CardVetroScuro,
+                    unfocusedContainerColor = CardVetroScuro,
+                    focusedBorderColor = GialloNeon,
+                    unfocusedBorderColor = CianoAccento.copy(alpha = 0.5f),
+                    cursorColor = GialloNeon
                 )
             )
         }
 
         item {
             val intestazione = if (isTop11) {
-                "Top 11 · ${risultati.size} selezionati"
+                "TOP 11 · ${risultati.size} GIOCATORI"
             } else {
-                "Rosa · $totaleRosa giocatori"
+                "ROSA · $totaleRosa GIOCATORI"
             }
             Text(
                 text = intestazione,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = VerdeMedioTesto,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.6.sp,
+                color = GialloNeon,
                 modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
             )
         }
@@ -505,62 +800,88 @@ private fun CardGiocatore(
     onClick: () -> Unit
 ) {
     val probFormattata = String.format(Locale.ITALIAN, "%.1f%%", item.probPesata)
+    val ruoloColore = coloreRuolo(item.giocatore.ruolo)
     val infoSecondaria = buildString {
         if (item.giocatore.squadra.isNotBlank()) {
             append(item.giocatore.squadra)
             append(" · ")
         }
-        append(item.giocatore.ruolo)
-        append(" · ")
         append(item.statoSintetico)
     }
 
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = SuperficieCardSobria),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = CardVetroScuro)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 10.dp, vertical = 7.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "$posizione. ${item.giocatore.nome}",
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = VerdeScuroTesto,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = infoSecondaria,
-                    fontSize = 10.sp,
-                    color = VerdeMedioTesto,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Surface(
-                color = OroSobrio.copy(alpha = 0.16f),
-                shape = MaterialTheme.shapes.small
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = probFormattata,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = OroTestoLeggibile
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        color = ruoloColore.copy(alpha = 0.2f),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = item.giocatore.ruolo.ifBlank { "?" },
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ruoloColore
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "$posizione. ${item.giocatore.nome}",
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GialloNeon,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = infoSecondaria,
+                            fontSize = 10.sp,
+                            color = CianoAccento,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    color = GialloNeon.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = probFormattata,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GialloNeon
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.height(5.dp))
+            BarraTitolaritaGraduata(probabilita = item.probPesata)
         }
     }
 }
@@ -591,17 +912,18 @@ private fun SchermataPesiFonti(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Peso fonti (0.0 - 2.0)",
-                    fontFamily = FontFamily.Serif,
+                    text = "PESI FONTI (0.0 - 2.0)",
+                    fontFamily = FontFamily.SansSerif,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = VerdeScuroTesto
+                    fontWeight = FontWeight.ExtraBold,
+                    color = GialloNeon
                 )
                 OutlinedButton(
                     onClick = { onPesiChange(PesiFonti()) },
+                    shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                 ) {
-                    Text("Reset 1.0", fontSize = 11.sp, color = VerdeScuroTesto)
+                    Text("Reset 1.0", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CianoAccento)
                 }
             }
         }
@@ -609,19 +931,21 @@ private fun SchermataPesiFonti(
         itemsIndexed(vociFonti) { _, (chiave, etichetta, valoreAttuale) ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = SuperficieCardSobria)
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = CardVetroScuro)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = etichetta, fontSize = 12.sp, color = VerdeScuroTesto)
+                        Text(text = etichetta, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = GialloNeon)
                         Text(
                             text = String.format(Locale.ITALIAN, "%.1f", valoreAttuale),
+                            fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OroTestoLeggibile
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MentaAccento
                         )
                     }
                     Slider(
@@ -639,7 +963,12 @@ private fun SchermataPesiFonti(
                             }
                             onPesiChange(aggiornati)
                         },
-                        valueRange = 0f..2f
+                        valueRange = 0f..2f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = GialloNeon,
+                            activeTrackColor = MentaAccento,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.2f)
+                        )
                     )
                 }
             }
@@ -654,43 +983,54 @@ private fun DialogDettaglioFonti(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFFF7FBF8),
-        titleContentColor = OroTestoLeggibile,
-        textContentColor = VerdeScuroTesto,
+        containerColor = TopBottomBarScuro,
+        titleContentColor = GialloNeon,
+        textContentColor = GialloNeon,
+        shape = RoundedCornerShape(16.dp),
         title = {
             Text(
                 text = item.giocatore.nome,
-                fontFamily = FontFamily.Serif,
+                fontFamily = FontFamily.SansSerif,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.ExtraBold,
+                color = GialloNeon
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
                     text = "Probabilità pesata: ${String.format(Locale.ITALIAN, "%.1f%%", item.probPesata)}",
-                    fontWeight = FontWeight.Bold,
-                    color = OroTestoLeggibile,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MentaAccento,
                     fontSize = 12.sp
                 )
-                Text(text = "Stato: ${item.statoSintetico}", fontSize = 12.sp)
-                HorizontalDivider(color = LineeCampoSobrie)
+                Text(text = "Stato: ${item.statoSintetico}", fontSize = 12.sp, color = CianoAccento)
+                HorizontalDivider(color = GialloNeon.copy(alpha = 0.2f))
                 if (item.giocatore.fonti.isEmpty()) {
-                    Text("Nessun dettaglio disponibile dalle fonti.", fontSize = 11.sp)
+                    Text("Nessun dettaglio disponibile dalle fonti.", fontSize = 11.sp, color = GialloNeon)
                 } else {
                     item.giocatore.fonti.forEach { (fonte, dett) ->
                         val statoInfo = if (dett.stato.isNotBlank()) " · ${dett.stato}" else ""
                         Text(
                             text = "• $fonte: ${String.format(Locale.ITALIAN, "%.1f%%", dett.valore)}$statoInfo",
-                            fontSize = 11.sp
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = GialloNeon
                         )
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) {
-                Text("Chiudi", fontSize = 12.sp)
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GialloNeon,
+                    contentColor = Color(0xFF052E16)
+                )
+            ) {
+                Text("Chiudi", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     )
