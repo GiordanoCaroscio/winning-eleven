@@ -1,131 +1,82 @@
 package com.winningeleven.app
 
-import java.text.Normalizer
-import kotlin.math.max
-import kotlin.math.min
+import java.util.Locale
 
 object LineupEngine {
 
-    private val squadreAlias = mapOf(
-        "fc internazionale" to "inter",
-        "internazionale" to "inter",
-        "ac milan" to "milan",
-        "juve" to "juventus",
-        "ssc napoli" to "napoli",
-        "as roma" to "roma",
-        "ss lazio" to "lazio",
-        "acf fiorentina" to "fiorentina",
-        "hellas verona" to "verona"
-    )
-
-    fun normalizzaTesto(input: String): String {
-        val senzaAccenti = Normalizer.normalize(input, Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
-        return senzaAccenti
-            .lowercase()
-            .replace(Regex("[^a-z0-9\\s]"), " ")
+    fun normalizzaTesto(testo: String): String {
+        return testo.lowercase(Locale.ITALIAN)
+            .replace(Regex("[^a-zàèéìòù0-9 ]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
     }
 
-    fun normalizzaSquadra(squadra: String): String {
-        val base = normalizzaTesto(squadra)
-        return squadreAlias[base] ?: base
+    fun calcolaProbabilitaPesata(giocatore: Giocatore, pesi: PesiFonti): Double {
+        var sommaPesata = 0.0
+        var sommaPesi = 0.0
+
+        giocatore.fonti.forEach { (chiave, dettaglio) ->
+            val peso = when (chiave.lowercase(Locale.ITALIAN)) {
+                "gazzetta" -> pesi.gazzetta
+                "fantacalcio" -> pesi.fantacalcio
+                "sos_fanta", "sosfanta", "sos fanta" -> pesi.sosFanta
+                "fanta_piu_3", "fantapiu3", "fanta piu 3" -> pesi.fantaPiu3
+                "sky_sport", "skysport", "sky sport" -> pesi.skySport
+                "tutto_il_calcio", "tuttoilcalcio", "tutto il calcio" -> pesi.tuttoIlCalcio
+                "fantamenne" -> 1.0
+                else -> 1.0
+            }
+            if (peso > 0.0) {
+                sommaPesata += dettaglio.valore.coerceIn(0.0, 100.0) * peso
+                sommaPesi += peso
+            }
+        }
+
+        return if (sommaPesi > 0.0) {
+            (sommaPesata / sommaPesi).coerceIn(0.0, 100.0)
+        } else {
+            50.0
+        }
     }
 
-        fun calcolaProbabilitaRosa(
-        rosa: List<GiocatoreRosa>,
-        probabili: List<GiocatoreProbabile>,
-        pesi: PesiFonti
-    ): List<RisultatoSquadra> {
-        val mappaPesi = pesi.mappaCompleta()
-
-        return rosa.map { membroRosa ->
-            val sqRosa = normalizzaSquadra(membroRosa.squadra)
-            val nomeRosa = normalizzaTesto(membroRosa.nome)
-            val cognomeRosa = nomeRosa.substringBefore(" ").trim()
-
-            val match = probabili.firstOrNull { cand ->
-                val sqCand = normalizzaSquadra(cand.squadra)
-                val nomeCand = normalizzaTesto(cand.nome)
-
-                val squadraOk = sqRosa.isBlank() || sqCand == sqRosa
-                val nomeOk = nomeCand == nomeRosa ||
-                    nomeCand.contains(nomeRosa) ||
-                    nomeRosa.contains(nomeCand) ||
-                    (cognomeRosa.length >= 4 && (nomeCand == cognomeRosa || nomeCand.startsWith("$cognomeRosa ") || nomeCand.contains(" $cognomeRosa")))
-
-                squadraOk && nomeOk
+    fun calcolaStatoSintetico(giocatore: Giocatore, probPesata: Double): String {
+        val testi = buildString {
+            giocatore.fonti.forEach { (fonte, dett) ->
+                if (dett.stato.isNotBlank()) {
+                    append("$fonte: ${dett.stato} ")
+                }
             }
+        }.trim()
 
-            if (match == null) {
-                RisultatoSquadra(
-                    giocatore = GiocatoreProbabile(
-                        nome = membroRosa.nome,
-                        squadra = membroRosa.squadra,
-                        ruolo = membroRosa.ruolo,
-                        probMedia = 0.0,
-                        fontiAttive = 0,
-                        fontiTitolari = 0,
-                        fonti = emptyMap()
-                    ),
-                    nellaRosa = true,
-                    probPesata = 0.0,
-                    fontiDisponibili = 0,
-                    fontiTitolari = 0,
-                    statoSintetico = "Nessun dato"
-                )
-            } else {
-                var sommaPesata = 0.0
-                var sommaPesi = 0.0
-                var fontiDisponibili = 0
-                var fontiTitolari = 0
-
-                match.fonti.forEach { (codiceFonte, dettaglio) ->
-                    val peso = mappaPesi[codiceFonte.lowercase()] ?: 1.0
-                    if (peso > 0.0) {
-                        val valClip = min(100.0, max(0.0, dettaglio.valore))
-                        sommaPesata += valClip * peso
-                        sommaPesi += peso
-                        fontiDisponibili += 1
-                        if (valClip >= 60.0) {
-                            fontiTitolari += 1
-                        }
-                    }
-                }
-
-                val probPesata = if (sommaPesi > 0.0) {
-                    kotlin.math.round((sommaPesata / sommaPesi) * 10.0) / 10.0
-                } else {
-                    match.probMedia
-                }
-
-                val statoSintetico = when {
-                    fontiDisponibili == 0 -> "Nessun dato"
-                    probPesata >= 75.0 -> "Titolare probabile"
-                    probPesata >= 45.0 -> "Ballottaggio"
-                    probPesata > 0.0 -> "Panchina / Rischio"
-                    else -> "Indisponibile"
-                }
-
-                RisultatoSquadra(
-                    giocatore = match.copy(
-                        nome = membroRosa.nome,
-                        squadra = if (membroRosa.squadra.isNotBlank()) membroRosa.squadra else match.squadra,
-                        ruolo = if (match.ruolo.isBlank()) membroRosa.ruolo else match.ruolo
-                    ),
-                    nellaRosa = true,
-                    probPesata = probPesata,
-                    fontiDisponibili = fontiDisponibili,
-                    fontiTitolari = fontiTitolari,
-                    statoSintetico = statoSintetico
-                )
+        if (testi.isNotBlank()) {
+            val lower = testi.lowercase(Locale.ITALIAN)
+            if (lower.contains("squal")) return "Squalificato"
+            if (lower.contains("inf") || lower.contains("lesion") || lower.contains("ko")) {
+                return "Infortunato"
             }
+            return testi.take(45)
+        }
+
+        return when {
+            probPesata >= 75.0 -> "Titolare probabile"
+            probPesata >= 45.0 -> "Ballottaggio"
+            else -> "Panchina"
+        }
+    }
+
+    fun elaboraLista(giocatori: List<Giocatore>, pesi: PesiFonti): List<RisultatoSquadra> {
+        return giocatori.map { giocatore ->
+            val prob = calcolaProbabilitaPesata(giocatore, pesi)
+            val stato = calcolaStatoSintetico(giocatore, prob)
+            RisultatoSquadra(
+                giocatore = giocatore,
+                probPesata = prob,
+                statoSintetico = stato
+            )
         }.sortedByDescending { it.probPesata }
     }
 
-
-    fun estraiTopUndici(classifica: List<RisultatoSquadra>, dimensione: Int = 11): List<RisultatoSquadra> {
-        return classifica.take(dimensione)
+    fun estraiTopUndici(risultati: List<RisultatoSquadra>, limite: Int = 11): List<RisultatoSquadra> {
+        return risultati.sortedByDescending { it.probPesata }.take(limite)
     }
 }
